@@ -1,0 +1,48 @@
+name: 덱 자료 갱신
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"   # 6시간마다
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # 최근 7일 전투 기록을 이어받는다
+      - uses: actions/cache/restore@v4
+        with:
+          path: battles.db
+          key: battles-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: battles-
+      - name: 수집과 집계
+        env:
+          CR_TOKEN: ${{ secrets.CR_TOKEN }}
+          CR_TAG: ${{ secrets.CR_TAG }}
+          CR_OUT: public
+        run: |
+          python collector.py
+          cp index.html public/
+      - uses: actions/cache/save@v4
+        with:
+          path: battles.db
+          key: battles-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4

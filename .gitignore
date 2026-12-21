@@ -1,0 +1,5 @@
+config.json
+battles.db*
+data.json*
+public/
+__pycache__/
