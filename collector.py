@@ -247,7 +247,7 @@ def export(db, api_cards, me):
         u = c.get("iconUrls") or {}
         cards[str(c["id"])] = [names.get(str(c["id"]), c["name"]), c["name"],
                                c.get("elixirCost") or (1 if c["name"] == "Mirror" else None),
-                               u.get("medium"), u.get("evolutionMedium"), u.get("heroMedium")]
+                               u.get("medium"), u.get("evolutionMedium"), u.get("heroMedium"), c.get("rarity")]
     modes = {}
     for mode in ("trophy", "ranked"):
         n, decks = summarize(db, "mode=?", (mode,), 2500)

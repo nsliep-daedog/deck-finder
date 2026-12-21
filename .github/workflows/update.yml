@@ -1,6 +1,10 @@
 name: 덱 자료 갱신
 on:
   workflow_dispatch:
+    inputs:
+      players:
+        description: 조회할 유저 수 (화면만 바꿀 때는 1)
+        default: "2500"
   schedule:
     - cron: "23 */6 * * *"   # 6시간마다
 permissions:
@@ -33,6 +37,7 @@ jobs:
           CR_TOKEN: ${{ secrets.CR_TOKEN }}
           CR_TAG: ${{ secrets.CR_TAG }}
           CR_OUT: public
+          CR_PLAYERS: ${{ inputs.players || '2500' }}
         run: |
           python collector.py
           cp index.html public/
