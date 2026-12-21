@@ -40,7 +40,7 @@ jobs:
           CR_PLAYERS: ${{ inputs.players || '2500' }}
         run: |
           python collector.py
-          cp index.html public/
+          cp index.html icon-180.png icon-512.png public/
       - uses: actions/cache/save@v4
         with:
           path: battles.db
