@@ -32,7 +32,7 @@ PLAYERS = int(os.environ.get("CR_PLAYERS", "2500"))     # 한 번에 조회할 �
 MINUTES = int(os.environ.get("CR_MINUTES", "25"))       # 최대 수집 시간
 DAYS = int(os.environ.get("CR_DAYS", "7"))              # 집계 기간
 STEP, LOWEST = 1000, 4000                               # 트로피 구간 간격, 수집할 최저 트로피
-MIN_BATTLES, MIN_PLAYERS = 10, 2                        # 이보다 적은 덱은 제외
+MIN_BATTLES, MIN_PLAYERS = 5, 2                         # 이보다 적은 덱은 제외 (화면에서 '표본 적음'으로 표시)
 MODES = {"PvP": "trophy", "pathOfLegend": "ranked"}
 TOP_LEAGUE = 7                                          # 얼티밋 챔피언
 
@@ -239,6 +239,29 @@ def summarize(db, where, args, limit):
     return db.execute("SELECT COUNT(DISTINCT bid) FROM play WHERE " + where, args).fetchone()[0], decks
 
 
+def synergy(db, mode):
+    """두 카드가 한 덱에 함께 쓰인 횟수와 승수. 새 덱을 짤 때 궁합 점수로 쓴다.
+    한 사람이 같은 덱을 많이 돌린 기록이 결과를 좌우하지 않도록 1인당 5판까지만 센다."""
+    single, pairs = collections.Counter(), {}
+    for body, n, w, p in db.execute("SELECT body, COUNT(*), SUM(win), COUNT(DISTINCT who) FROM play JOIN deck ON deck.id = play.deck "
+                                    "WHERE mode=? GROUP BY deck", (mode,)):
+        c, f, _ = json.loads(body)
+        weight = min(n, p * 5)
+        keys = sorted("%d:%d" % x for x in zip(c, f))
+        for i, a in enumerate(keys):
+            single[a] += weight
+            for b in keys[i + 1:]:
+                q = pairs.setdefault((a, b), [0, 0.0])
+                q[0] += weight
+                q[1] += weight * w / n
+    index = {k: i for i, k in enumerate(single)}
+    flat = []
+    for (a, b), (n, w) in pairs.items():
+        if n >= 5:
+            flat += [index[a], index[b], n, round(w)]
+    return {"k": list(index), "n": list(single.values()), "p": flat}
+
+
 def export(db, api_cards, me):
     with open(os.path.join(HERE, "names.json"), encoding="utf-8") as f:
         names = json.load(f)
@@ -250,10 +273,10 @@ def export(db, api_cards, me):
                                u.get("medium"), u.get("evolutionMedium"), u.get("heroMedium"), c.get("rarity")]
     modes = {}
     for mode in ("trophy", "ranked"):
-        n, decks = summarize(db, "mode=?", (mode,), 2500)
+        n, decks = summarize(db, "mode=?", (mode,), 4000)
         out = [{"id": "all", "label": "전체", "battles": n, "decks": decks}]
         for (g,) in db.execute("SELECT DISTINCT grp FROM play WHERE mode=? ORDER BY grp DESC", (mode,)).fetchall():
-            n, decks = summarize(db, "mode=? AND grp=?", (mode, g), 800)
+            n, decks = summarize(db, "mode=? AND grp=?", (mode, g), 1000)
             if mode == "trophy":
                 label = "%s~%s" % (format(g, ","), format(g + STEP - 1, ","))
             else:
@@ -270,7 +293,8 @@ def export(db, api_cards, me):
     path = os.path.join(OUT, "data.json")
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"updated": int(time.time() * 1000), "days": DAYS, "me": me, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-                   "modes": modes, "cards": cards}, f, ensure_ascii=False, separators=(",", ":"))
+                   "modes": modes, "cards": cards,
+                   "syn": {m: synergy(db, m) for m in modes}}, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(path + ".tmp", path)
 
 
