@@ -53,6 +53,7 @@ h1{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:
 #make{width:100%;min-height:52px;margin-top:12px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:17px;font-weight:800}#make:disabled{background:var(--tile);color:var(--mut);cursor:default}
 #res{scroll-margin-top:8px}#alt{display:flex;flex-wrap:wrap;gap:8px}#alt:not(:empty){margin-bottom:14px}#alt button{min-height:44px;padding:0 14px;border:1.5px solid var(--link);border-radius:12px;background:none;color:var(--link);font-size:15px;font-weight:700}
 #msg{margin:4px 0 12px;font-size:15px}#msg:empty{display:none}
+li.sep{background:none;padding:14px 4px 0;border-top:2px dashed var(--line);border-radius:0;color:var(--mut);font-size:15px;font-weight:700}
 ol{list-style:none;margin:0;padding:0 0 32px;display:grid;gap:14px}
 li{background:light-dark(#eceff5,#142244);border-radius:16px;padding:12px}
 .hd{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:8px;margin-bottom:6px}
@@ -187,7 +188,7 @@ function draw(){
     (mk===null?'게임 규칙상 함께 쓸 수 없는 조합입니다. 진화는 2장, 영웅과 챔피언은 합쳐 2장, 셋을 모두 합쳐 3장까지 넣을 수 있습니다.':`이 구간에 고른 카드가 모두 든 덱이 없어${mk.length?', 궁합이 좋은 카드로 새 덱을 짰습니다. 실제 전적이 없어 승률은 표시하지 않습니다.':'요. 자료가 부족해 새 덱도 짜지 못했습니다.'}`);
   $('alt').innerHTML=alt.map(([m,b,n])=>`<button data-m="${m}" data-b="${esc(b.id)}">${m==='ranked'?'경쟁전':'트로피전'} ${esc(b.label)}에는 ${n}개 있음</button>`).join('');
   $('cnt').innerHTML=`${!ok?'':mk&&mk.length?'새 덱 '+mk.length+'개':'덱 '+nf(F.length)+'개'}${S.inc.length+S.exc.length||S.t||!same()?' <button class="clr" id="clr">초기화</button>':''}`;
-  $('list').innerHTML=(F.length?F:mk||[]).slice(0,show).map((d,x)=>`<li><div class="hd">${d.made?`<p>새로 짠 덱<strong>${x+1}안</strong></p>${tile(d.t)}<p>고른 카드 ${A.inc.length}장<br>채운 카드 ${8-A.inc.length}장</p>`:`<p>승률<strong>${(d.w/d.n*100).toFixed(1)}%</strong></p>${tile(d.t||TOW)}<p>판수<strong>${nf(d.n)}</strong>${d.p?nf(d.p)+'명 사용':''}${d.n<100||few(d)?'<br>표본 적음':''}</p>`}</div><div class="cards">${d.c.map((i,k)=>tile(i,d.f[k],A.inc.some(x=>+x.split(':')[0]===i)?'on':'')).join('')}</div><div class="ft"><span>평균 엘릭서 <b>${avg(d)}</b></span><a class="go" href="${esc(link(d))}">덱 복사</a></div></li>`).join('');
+  $('list').innerHTML=(F.length?F:mk||[]).slice(0,show).map((d,x,L)=>`${S.s==='win'&&!d.made&&d.n<20&&(x?L[x-1].n>=20:false)?'<li class="sep">여기부터는 20판 미만이라 승률이 크게 흔들릴 수 있는 덱입니다</li>':''}<li><div class="hd">${d.made?`<p>새로 짠 덱<strong>${x+1}안</strong></p>${tile(d.t)}<p>고른 카드 ${A.inc.length}장<br>채운 카드 ${8-A.inc.length}장</p>`:`<p>승률<strong>${(d.w/d.n*100).toFixed(1)}%</strong></p>${tile(d.t||TOW)}<p>판수<strong>${nf(d.n)}</strong>${d.p?nf(d.p)+'명 사용':''}${d.n<100||few(d)?'<br>표본 적음':''}</p>`}</div><div class="cards">${d.c.map((i,k)=>tile(i,d.f[k],A.inc.some(x=>+x.split(':')[0]===i)?'on':'')).join('')}</div><div class="ft"><span>평균 엘릭서 <b>${avg(d)}</b></span><a class="go" href="${esc(link(d))}">덱 복사</a></div></li>`).join('');
   $('more').hidden=F.length<=show;
 }
 function grid(){
@@ -221,7 +222,7 @@ $('grid').onclick=e=>{const t=e.target.closest('[data-id]');if(!t)return;const k
 addEventListener('claude:export',e=>e.detail.setRows('#list',find().map(d=>({'승률':(d.w/d.n*100).toFixed(1)+'%','판수':d.n,'타워':card(d.t||TOW)[0],'카드':d.c.map((i,k)=>(FORM[d.f[k]]?FORM[d.f[k]]+' ':'')+card(i)[0]).join(', '),'덱 링크':link(d)}))));
 draw();
 // 자동 수집된 실제 자료가 있으면 샘플 대신 사용
-const V='7';let last=0;
+const V='8';let last=0;
 // 화면 파일이 새 버전이면 다시 연다. 같은 버전으로 되풀이해 열지는 않는다
 const fresh=()=>fetch(location.pathname,{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const v=(t.match(/const V='(\d+)'/)||[])[1];if(v&&v!==V&&!location.search.includes('v='+v)){location.replace(location.pathname+'?v='+v);return true}});
 const load=hand=>{if(!hand&&Date.now()-last<6e5)return Promise.resolve();last=Date.now();return fetch('data.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{const n=!!(j&&j.modes&&j.updated!==D.updated);if(n)D=j;if(hand)note=j?(n?'새 자료를 불러왔습니다':'이미 최신 자료입니다'):'불러오지 못했습니다';if(n||hand)draw()}).catch(()=>{last=0;if(hand){note='인터넷 연결을 확인하세요';draw()}})};
